@@ -34,10 +34,17 @@ data/
   memory/                         # written by the steps below
 ```
 
+## English captions
+
+The official EgoLife DenseCaption is in Chinese. Translate it to English with Step 1 of the EgoCITE preprocessing
+(`src/preprocess/preprocess_egolife.py` in the EgoCITE repository, with Qwen3.6-27B-FP8 as the translation model and
+`--skip-sync`). It writes one `.jsonl` per SRT file to EgoCITE's `output/preprocess/translated/` folder, which
+`prepare_corpus.py` reads with `--translated`. Transcripts are read from the official files as they are.
+
 ## Steps
 
 ```bash
-python prepare_corpus.py --src <folder with DenseCaption/ and Transcript/ English SRT files>
+python prepare_corpus.py --egolife <EgoLifeCap folder> --translated <EgoCITE translated folder>
 python nlp_candidates.py          # noun-phrase candidates per record (spaCy, CPU)
 python build_memory.py            # hierarchical summaries with top-down refinement, one database per person and day
 python merge_db.py                # merge into data/memory/memory.sqlite

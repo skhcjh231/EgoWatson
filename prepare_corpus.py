@@ -1,11 +1,15 @@
-"""prepare_corpus.py - turn the English EgoLife DenseCaption and Transcript SRT files into one corpus file.
+"""prepare_corpus.py - turn the EgoLife DenseCaption and Transcript files into one English corpus file.
 
-Input folder (one SRT per hour, as in EgoLife):  <src>/DenseCaption/{person}/{DAY}/{person}_{DAY}_{HHMMSSff}.srt
-                                                  <src>/Transcript/{person}/{DAY}/{person}_{DAY}_{HHMMSSff}.srt
-The last line of each SRT block is read as the English text. Transcript lines start with "<speaker>: ".
+Inputs:
+  --egolife     EgoLifeCap folder (one SRT per hour):  DenseCaption/{person}/{DAY}/{person}_{DAY}_{HHMMSSff}.srt
+                                                       Transcript/{person}/{DAY}/{person}_{DAY}_{HHMMSSff}.srt
+  --translated  English DenseCaption from Step 1 of EgoCITE's src/preprocess/preprocess_egolife.py
+                ({person}_{DAY}_{HHMMSSff}.jsonl, one line per SRT block: {"custom_id": "<block number>-...", "translated_text": ...})
+The official DenseCaption is in Chinese, so its text is taken from the translation. For a transcript block the last
+line (English) is read; transcript lines start with "<speaker>: ".
 Output: one JSON line per block {key, view, day, kind (caption|speech), speaker, start, end, t0, t1, text},
 where t0/t1 are seconds since DAY1 00:00:00.
-Usage: python prepare_corpus.py --src <EgoLifeCap_en folder> [--out data/egolife/corpus.jsonl]
+Usage: python prepare_corpus.py --egolife <EgoLifeCap folder> --translated <EgoCITE translated folder> [--out data/egolife/corpus.jsonl]
 """
 import argparse, glob, json, os, re
 import common
@@ -26,10 +30,20 @@ def _clock(x):
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
 
-def read_srt(path, view, day, kind):
+def load_translation(path):
+    """block number (1-based position in the SRT) -> English text"""
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        if line.strip():
+            r = json.loads(line)
+            out[int(r["custom_id"].split("-")[0])] = r["translated_text"]
+    return out
+
+
+def read_srt(path, view, day, kind, english=None):
     base = int(os.path.basename(path)[:-4].split("_")[-1][:2]) * 3600   # file hour, e.g. ..._11000000.srt -> 11:00:00
     rows = []
-    for block in re.split(r"\n\s*\n", open(path, encoding="utf-8-sig").read().strip()):
+    for pos, block in enumerate(re.split(r"\n\s*\n", open(path, encoding="utf-8-sig").read().strip()), 1):
         lines = [l for l in block.splitlines() if l.strip()]
         if len(lines) < 3:
             continue
@@ -39,7 +53,7 @@ def read_srt(path, view, day, kind):
         d0 = (int(day[3:]) - 1) * 86400
         c0, c1 = base + _sec(*m.groups()[:4]), base + _sec(*m.groups()[4:])
         t0, t1 = d0 + c0, d0 + c1
-        text = lines[-1]
+        text = " ".join(english[pos].split("\n")) if english is not None else lines[-1]   # a translation may span lines
         speaker = None
         if kind == "speech":
             m2 = _SPEAKER.match(text)
@@ -51,14 +65,16 @@ def read_srt(path, view, day, kind):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", required=True)
+    ap.add_argument("--egolife", required=True)
+    ap.add_argument("--translated", required=True)
     ap.add_argument("--out", default=common.CORPUS)
     a = ap.parse_args()
     rows = []
     for view in common.VIEWS:
         for folder, kind in KINDS:
-            for path in sorted(glob.glob(f"{a.src}/{folder}/{view}/DAY*/*.srt")):
-                rows += read_srt(path, view, path.split("/")[-2], kind)
+            for path in sorted(glob.glob(f"{a.egolife}/{folder}/{view}/DAY*/*.srt")):
+                en = load_translation(f"{a.translated}/{os.path.basename(path)[:-4]}.jsonl") if kind == "caption" else None
+                rows += read_srt(path, view, path.split("/")[-2], kind, en)
     # per person by start time (captions before speech at the same time)
     rows.sort(key=lambda r: (common.VIEWS.index(r["view"]), r["t0"], r["kind"] != "caption"))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
