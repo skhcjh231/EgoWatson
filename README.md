@@ -99,9 +99,14 @@ huggingface-cli download Ego-R1/Ego-R1-Data --repo-type dataset --local-dir data
 **English captions.** The official EgoLife DenseCaption is in Chinese. Translate it to English with Step 1 of the EgoCITE
 preprocessing (`src/preprocess/preprocess_egolife.py` in [EgoCITE](https://github.com/lezhangleonard/EgoCITE), with
 Qwen3.6-27B-FP8 as the translation model and `--skip-sync`). It writes one `.jsonl` per SRT file to EgoCITE's
-`output/preprocess/translated/` folder. Transcripts are read from the official files as they are.
+`output/preprocess/translated/` folder.
+
+Most official transcript blocks already have an English line, but some have only a Chinese line. EgoCITE has no
+transcript translation step, so translate those blocks with `translate_transcripts.py`, which uses EgoCITE's translation
+prompt and LLM client in the same way (clone EgoCITE and install its requirements first). Then build the corpus.
 
 ```bash
+python translate_transcripts.py --egolife data/egolife/EgoLifeCap --egocite <EgoCITE>
 python prepare_corpus.py --egolife data/egolife/EgoLifeCap --translated <EgoCITE>/output/preprocess/translated
 ```
 
