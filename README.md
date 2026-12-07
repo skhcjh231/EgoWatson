@@ -1,9 +1,62 @@
-# Baseline: hierarchical memory and search agent
+# My Dear Watson: Benchmarking AI Life Assistants for Real-World Use on Week-Long Egocentric Video
 
-This folder holds the code of the baseline and the scripts that run it on existing multiple-choice EgoLife benchmarks
-(EgoLifeQA, EgoMem and Ego-R1-Bench).
+![EgoWatson](assets/teaser.png)
 
-## Setup
+Existing EgoLife benchmarks ask multiple-choice questions whose answer is always determinable and comes without evidence.
+**EgoWatson** asks open-ended questions whose answer may not yet be determinable at the time of asking, and requires the
+answer to cite the time intervals of its evidence.
+
+> **Release status.** The EgoWatson questions and ground truth will be released soon. This repository currently provides
+> the code of our baseline and the scripts to run it on existing EgoLife benchmarks.
+
+- [1. The EgoWatson benchmark](#1-the-egowatson-benchmark)
+- [2. Our baseline](#2-our-baseline)
+- [3. Running on EgoLifeQA, EgoMem and Ego-R1-Bench](#3-running-on-egolifeqa-egomem-and-ego-r1-bench)
+- [4. Results](#4-results)
+
+## 1. The EgoWatson benchmark
+
+EgoWatson evaluates AI life assistants on the week-long egocentric videos of [EgoLife](https://huggingface.co/datasets/lmms-lab/EgoLife),
+where six participants record their daily life for seven days. A user asks the assistant about their *personal objects*
+and about *time-varying events* whose outcome changes over time. The same event question is asked at up to three query
+times, and the answer at each time must report what has happened so far, which may not yet settle the outcome.
+
+![Question examples](assets/questions.png)
+
+**Comparison with existing EgoLife benchmarks**
+
+| Benchmark | Questions | Answer format | Answer length (words) | Temporal grounding | Personal objects (%) | Questions per event | Not yet determinable (%) |
+|---|---|---|---|---|---|---|---|
+| EgoLifeQA | 2,905 | MC | 2.6 | ✗ | 26.6 | 1.01 | 0.0 |
+| Ego-R1-Bench | 300 | MC | 3.9 | ✗ | 21.3 | 1.00 | 0.0 |
+| EgoMem | 939 | MC / OE | 6.3 | ✗ | 4.4 | 1.00 | 0.0 |
+| EgoMemReason | 500 | MC | – | ✗ | 11.0 | 1.10 | 0.0 |
+| **EgoWatson**: personal object | 153 | OE | 37.7 | ✓ | 98.7 | 1.00 | 0.0 |
+| **EgoWatson**: time-varying event | 294 | OE | 67.5 | ✓ | 64.6 | 2.65 | 33.0 |
+
+**Metrics**
+
+- **Acc@0.5 / Acc@1.0**: an LLM judge labels each key fact of the ground truth as supported, contradicted or missing in
+  the answer. An answer is correct if it contradicts no key fact and supports at least 50% / 100% of them.
+- **TR@30 / TP@30**: recall and precision of the cited time intervals, with a 30-second tolerance.
+- **Event Acc**: an event counts as correct only if the answers at all of its query times are correct at Acc@0.5 with TR@30 ≥ 0.5.
+
+## 2. Our baseline
+
+The baseline builds a hierarchical memory of each participant's week. 30-second summaries are grouped into 5-minute,
+30-minute, 3-hour and day summaries, and a top-down refinement edits the lower summaries once a higher one is written.
+An object index links each object to the 30-second summaries that mention it.
+
+![Hierarchical memory](assets/memory.png)
+
+A search agent answers each question in four steps. **Anchor** finds the 30-second summaries where the search starts.
+**Expand** follows an object across time (object flow expansion) or moves within the hierarchy (hierarchical expansion)
+to collect related evidence. **Assess** decides whether the collected evidence suffices and what is still missing.
+**Answer** writes the answer from the evidence board. The same code also runs on multiple-choice benchmarks built on EgoLife.
+
+## 3. Running on EgoLifeQA, EgoMem and Ego-R1-Bench
+
+### 3.1 Environment
 
 ```bash
 conda create -n egowatson python=3.10 -y && conda activate egowatson
@@ -11,49 +64,90 @@ pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 ```
 
-Every LLM call goes to a vLLM server running Qwen3.6-27B-FP8 (install vLLM 0.25.1 in its own environment):
+### 3.2 Models
+
+Every LLM call goes to a vLLM server running Qwen3.6-27B-FP8 (install vLLM 0.25.1 in its own environment).
+Embeddings use Qwen3-Embedding-4B on a local GPU.
 
 ```bash
-vllm serve Qwen/Qwen3.6-27B-FP8 --port 8000 --max-model-len 65536 --reasoning-parser qwen3
-export EGOWATSON_VLLM_URLS=http://localhost:8000/v1      # several servers: comma-separated
+huggingface-cli download Qwen/Qwen3.6-27B-FP8
+huggingface-cli download Qwen/Qwen3-Embedding-4B
+
+# serve the LLM (example: 4 GPUs with data parallelism)
+vllm serve Qwen/Qwen3.6-27B-FP8 --port 8000 --data-parallel-size 4 --max-model-len 65536 \
+  --gpu-memory-utilization 0.92 --max-num-seqs 48 --reasoning-parser qwen3
+export EGOWATSON_VLLM_URLS=http://localhost:8000/v1     # several servers: comma-separated
 ```
 
-Embeddings use `Qwen/Qwen3-Embedding-4B` on a local GPU (downloaded by sentence-transformers on first use).
+### 3.3 Data
 
-## Data layout
+All paths default to `./data` (change with `EGOWATSON_DATA`).
 
-All paths default to `./data` and can be changed with `EGOWATSON_DATA`.
-
-```
-data/
-  egolife/corpus.jsonl            # English dense captions and transcripts, built by prepare_corpus.py
-  benchmarks/
-    Ego-R1-Bench/{manual,gemini}-benchmark/A*.json
-    Ego-R1-Data/Ego-QA-4.4K/manual-2.9K/A*.json      # EgoLifeQA, six participants
-    EgoMem-Normalized.json                           # EgoMem in first-person form (EgoCITE)
-  memory/                         # written by the steps below
-```
-
-## English captions
-
-The official EgoLife DenseCaption is in Chinese. Translate it to English with Step 1 of the EgoCITE preprocessing
-(`src/preprocess/preprocess_egolife.py` in the EgoCITE repository, with Qwen3.6-27B-FP8 as the translation model and
-`--skip-sync`). It writes one `.jsonl` per SRT file to EgoCITE's `output/preprocess/translated/` folder, which
-`prepare_corpus.py` reads with `--translated`. Transcripts are read from the official files as they are.
-
-## Steps
+| Data | Source | Put under |
+|---|---|---|
+| EgoLife dense captions and transcripts (`EgoLifeCap/`) | [lmms-lab/EgoLife](https://huggingface.co/datasets/lmms-lab/EgoLife) | `data/egolife/EgoLifeCap/` |
+| Ego-R1-Bench (300 questions) | [Ego-R1/Ego-R1-Bench](https://huggingface.co/datasets/Ego-R1/Ego-R1-Bench) | `data/benchmarks/Ego-R1-Bench/` |
+| EgoLifeQA, six participants (2,905 questions, `Ego-QA-4.4K/manual-2.9K/`) | [Ego-R1/Ego-R1-Data](https://huggingface.co/datasets/Ego-R1/Ego-R1-Data) | `data/benchmarks/Ego-R1-Data/` |
+| EgoMem (939 questions, first-person form) | `dataset/egomem/EgoMem-Normalized.json` in [EgoCITE](https://github.com/lezhangleonard/EgoCITE), from [LifeDialBench](https://github.com/RayNeo-AI-2025/LifeDialBench) | `data/benchmarks/EgoMem-Normalized.json` |
 
 ```bash
-python prepare_corpus.py --egolife <EgoLifeCap folder> --translated <EgoCITE translated folder>
+huggingface-cli download lmms-lab/EgoLife --repo-type dataset --include 'EgoLifeCap/**' --local-dir data/egolife
+huggingface-cli download Ego-R1/Ego-R1-Bench --repo-type dataset --local-dir data/benchmarks/Ego-R1-Bench
+huggingface-cli download Ego-R1/Ego-R1-Data --repo-type dataset --local-dir data/benchmarks/Ego-R1-Data
+```
+
+**English captions.** The official EgoLife DenseCaption is in Chinese. Translate it to English with Step 1 of the EgoCITE
+preprocessing (`src/preprocess/preprocess_egolife.py` in [EgoCITE](https://github.com/lezhangleonard/EgoCITE), with
+Qwen3.6-27B-FP8 as the translation model and `--skip-sync`). It writes one `.jsonl` per SRT file to EgoCITE's
+`output/preprocess/translated/` folder. Transcripts are read from the official files as they are.
+
+```bash
+python prepare_corpus.py --egolife data/egolife/EgoLifeCap --translated <EgoCITE>/output/preprocess/translated
+```
+
+### 3.4 Build the memory
+
+```bash
 python nlp_candidates.py          # noun-phrase candidates per record (spaCy, CPU)
 python build_memory.py            # hierarchical summaries with top-down refinement, one database per person and day
 python merge_db.py                # merge into data/memory/memory.sqlite
 python embed_index.py             # embed every version of every 30-second summary and every object name
+```
+
+LLM responses are cached in `data/memory/llm_cache.sqlite`, so an interrupted step resumes without repeating calls.
+
+### 3.5 Run the benchmarks
+
+```bash
 for b in egolifeqa egomem egor1; do
   python run_bench.py --bench $b --workers 150
 done
 ```
 
-Results are written to `results/<bench>/answers.jsonl`, `traces.jsonl` (search trace per question) and `summary.md`
-(accuracy by question type and by person). LLM responses are cached in `data/memory/llm_cache.sqlite`, so an
-interrupted step resumes without repeating calls.
+Each question is answered from the memory of the participant who asks, up to the query time. Results are written to
+`results/<bench>/answers.jsonl`, `traces.jsonl` (search trace per question) and `summary.md` (accuracy by question type
+and by person).
+
+## 4. Results
+
+**Existing EgoLife benchmarks (accuracy, %)**
+
+| Method | EgoLifeQA Ent. | Evt. | Hab. | Rel. | Task | Avg. | EgoMem Sgl. | Mul. | Det. | Time | Avg. | Ego-R1-Bench Avg. |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| WorldMM | 46.1 | 41.3 | 49.5 | 49.2 | 54.6 | 46.4 | 77.8 | 77.3 | 84.6 | 58.1 | 74.8 | 66.3 |
+| EgoCITE | 62.7 | 59.5 | **58.8** | 63.6 | **67.0** | 61.5 | **83.5** | **78.2** | 88.3 | 67.6 | 79.9 | 73.0 |
+| **Ours** | **64.7** | **59.9** | **58.8** | **63.8** | 65.9 | **62.0** | **83.5** | 76.4 | **89.2** | **72.1** | **80.5** | **75.7** |
+
+**EgoWatson (average over all 447 questions, %)**
+
+| Method | Acc@0.5 | Acc@1.0 | TR@30 | TP@30 | Event Acc |
+|---|---|---|---|---|---|
+| SiLVR | 17.9 | 7.6 | 21.7 | 19.7 | 1.8 |
+| EgoRAG | 18.6 | 10.3 | 29.2 | 33.2 | 2.7 |
+| EM²Mem | 29.5 | 15.9 | 41.8 | 41.2 | 5.4 |
+| MAGIC-Video | 39.4 | 21.3 | 53.8 | 45.5 | 7.2 |
+| WorldMM | 39.6 | 21.3 | 58.3 | 51.9 | 8.1 |
+| EgoCITE | 51.5 | 27.3 | 65.5 | 49.7 | 18.9 |
+| **Ours** | **60.4** | **37.8** | **71.1** | **54.2** | **23.4** |
+
+All systems use Qwen3.6-27B.
