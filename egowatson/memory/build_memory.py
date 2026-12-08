@@ -195,7 +195,7 @@ class DayBuilder:
         for x in sibs:
             x["persons"] = sorted(e["name"] for e in x["ents"] if e["type"] == "person")
             x["place"] = next((e["name"] for e in x["ents"] if e["type"] == "place"), None)
-        sysm, user = P.refine_30s(self.name, pctx, sibs, n_ctx, 'keepdel')
+        sysm, user = P.refine_30s(self.name, pctx, sibs, n_ctx)
         d = self.llm.chat_json(sysm, user, "nodes", max_tokens=12000)
         got = {x.get("id"): x for x in d.get("nodes") or []}
         with self.wl:
@@ -206,7 +206,7 @@ class DayBuilder:
                 text = str(x["text"]).strip()
                 rid_map, raw_text = maps[s["id"]]
                 prev = [{"name": o["name"], "owner": o["owner"], "cue": o.get("cue"), "lines": o["lines"]} for o in s["objects"]]
-                objs, aliases, oplog = E.apply_ops(prev, x.get("object_ops"), text, raw_text, rid_map, 'keepdel')
+                objs, aliases, oplog = E.apply_ops(prev, x.get("object_ops"), text, raw_text, rid_map)
                 persons = sorted({p for p in (E.person(p) for p in x.get("persons") or []) if p}
                                  | {e["name"] for e in s["ents"] if e["type"] == "person"})
                 place = E.place(x.get("place")) or next((e["name"] for e in s["ents"] if e["type"] == "place"), None)

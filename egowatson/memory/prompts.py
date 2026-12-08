@@ -116,7 +116,7 @@ def _obj_line(o):
         return o["name"]
     return f'{o["name"]} (owner {o["owner"]}, cue "{o["cue"]}")' if o.get("cue") else f'{o["name"]} (owner {o["owner"]})'
 
-def refine_30s(name, parent, siblings, n_ctx=1, mode="keepdel"):
+def refine_30s(name, parent, siblings, n_ctx=1):
     parts = []
     for s in siblings:
         parts.append(f"### {s['id']}  [{s['day']} {s['start']}-{s['end']}]\ncurrent text: {s['text']}\n"
@@ -125,11 +125,10 @@ def refine_30s(name, parent, siblings, n_ctx=1, mode="keepdel"):
     ctx = CTX_ONE if n_ctx == 1 else CTX_MANY
     ops = ["- keep: the current object stays as it is,",
            '- specify: the current object gets a more specific name ("to") or an owner ("owner" and "cue"),',
-           '- merge: the current object is the very same physical item as another name ("to"); never merge different items of a similar kind,']
-    if mode == "keepdel":
-        ops.append("- delete: the current object is not an object or is not in the records,")
+           '- merge: the current object is the very same physical item as another name ("to"); never merge different items of a similar kind,',
+           "- delete: the current object is not an object or is not in the records,"]
     ops.append('- add: an object in the records that is now identifiable from the context ("to", "lines", and "owner" and "cue" if it has an owner).')
-    kinds = "keep|specify|merge|delete|add" if mode == "keepdel" else "keep|specify|merge|add"
+    kinds = "keep|specify|merge|delete|add"
     return system(name), f"""Task: edit each 30-second entry below, using {ctx}. Each entry's own records are its evidence.
 {CONTEXT_RULE.format(whose="the entry's")}
 

@@ -88,10 +88,10 @@ def validate_objects(objs, text, raw_text, rid_map):
     return list(keep.values()), drop
 
 
-def apply_ops(prev, ops, text, raw_text, rid_map, mode=None):
+def apply_ops(prev, ops, text, raw_text, rid_map):
     """Previous version's object list + refinement operations -> (new list, aliases [(old, new, owner)], log). Operations: specify / merge / delete / add (keep is also allowed).
-    mode: None = default. "keepdel"/"keep" = keep does not change the name or owner; if the new owner from specify or merge fails the possessive-cue check,
-    the previous owner and cue are kept; with "keep", delete is only logged, not applied."""
+    keep does not change the name or owner; if the new owner from specify or merge fails the possessive-cue check, the previous owner and cue are kept.
+    delete needs a reason."""
     by = {p["name"]: dict(p) for p in prev}
     touched, aliases, log, new = set(), [], [], {}
     for op in ops or []:
@@ -102,17 +102,15 @@ def apply_ops(prev, ops, text, raw_text, rid_map, mode=None):
         if kind in ("keep", "specify", "merge") and src in by:
             touched.add(src)
             base = by[src]
-            if mode and kind == "keep":
+            if kind == "keep":
                 dst, owner, cue = None, None, None
-            if mode and owner and not _cue_ok(cue, raw_text, text, dst or src):
+            if owner and not _cue_ok(cue, raw_text, text, dst or src):
                 log.append(("owner-kept", src, "new owner without possessive cue")); owner, cue = None, None
             o = {"name": dst or src, "owner": owner or base["owner"], "cue": cue if owner else base.get("cue"),
                  "lines": sorted(set(base["lines"]) | set(lines))}
             if kind in ("specify", "merge") and o["name"] != src:
                 aliases.append((src, o["name"], o["owner"]))
             new.setdefault((o["name"], o["owner"]), o)
-        elif kind == "delete" and src in by and op.get("reason") and mode == "keep":
-            log.append(("ignored-delete", src, op.get("reason")))
         elif kind == "delete" and src in by and op.get("reason"):
             touched.add(src); log.append(("delete", src, op.get("reason")))
         elif kind == "add" and dst:
