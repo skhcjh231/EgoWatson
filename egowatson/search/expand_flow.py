@@ -15,12 +15,6 @@ import json
 BATCH = 5        # number of episodes shown (one batch)
 
 
-
-
-
-
-
-
 def mention_lines(mv, nid, ids):
     """Record lines of a 30-second node that mention the followed objects (ids), from the visible version, in the same format as raw_lines."""
     v = mv.version(nid)
@@ -46,26 +40,16 @@ def mention_lines(mv, nid, ids):
     return out
 
 
-
-
-
-
-
-
-
-
-
-
 # ---------------------------------------------------------------- prompts
-DIR_V5 = {"after": "forward in time from the anchor", "before": "backward in time from the anchor", "both": "backward and forward in time from the anchor"}
+FLOW_DIRECTION = {"after": "forward in time from the anchor", "before": "backward in time from the anchor", "both": "backward and forward in time from the anchor"}
 
-CHOOSE_V5 = ("Choose every 30-second summary (n#) that shows something about the question, such as what happened to an object, who was involved, "
+CHOOSE_RULE = ("Choose every 30-second summary (n#) that shows something about the question, such as what happened to an object, who was involved, "
              "where things were or how the event went on, even if you are not sure the answer will need it. Each chosen summary becomes a candidate, "
              "and the Aggregate step decides which candidates to keep. For each, give a one-line note of what it shows; the later steps see this note "
              "with the summary. Choose none only if none of them relates to the question.")
 
 
-def evidence_v5(mv, board, no_repeat):
+def evidence_block(mv, board, no_repeat):
     """Evidence list shared by the expansion prompts."""
     ev = [f"e{i} {mv.tag(b['node'])} {mv.summary(b['node'])}\n   note: {b['note']}"
           for i, b in enumerate(sorted(board, key=lambda b: mv.st.node(b["node"])["t_start"]), 1)]
@@ -73,12 +57,12 @@ def evidence_v5(mv, board, no_repeat):
             + ("; summaries already here are not chosen again." if no_repeat else ".") + "\n" + ("\n".join(ev) if ev else "(none yet)"))
 
 
-def anchor_block_v5(start, what):
+def anchor_block(start, what):
     """Anchor description for an expansion step. what = one sentence saying what this step is."""
     return f"ANCHOR\n{what} from this anchor, a 30-second summary chosen earlier for the question:\n{start['tag']} {start['summary']}"
 
 
-def p_flow_v5(mv, name, question, start, obj_name, owner, direction, board, shown, ids):
+def p_flow(mv, name, question, start, obj_name, owner, direction, board, shown, ids):
     blocks = []
     for i, ep in enumerate(shown, 1):
         rows = []
@@ -90,16 +74,16 @@ def p_flow_v5(mv, name, question, start, obj_name, owner, direction, board, show
     return f"""{mv.now_line()}
 Question from {name}: {question}
 
-{anchor_block_v5(start, "This step is part of a flow expansion")}
+{anchor_block(start, "This step is part of a flow expansion")}
 
-{evidence_v5(mv, board, True)}
+{evidence_block(mv, board, True)}
 
 30-SECOND SUMMARIES TO CHOOSE FROM
-The flow expansion follows the object "{obj_name}"{whose} {DIR_V5[direction]}. It collected the 30-second summaries that mention this object and grouped them into episodes (E#) that span at most 5 minutes. Below are the episodes nearest in time to the anchor, up to five, in time order. Each 30-second summary (n#) is followed by its record lines that mention the object.
+The flow expansion follows the object "{obj_name}"{whose} {FLOW_DIRECTION[direction]}. It collected the 30-second summaries that mention this object and grouped them into episodes (E#) that span at most 5 minutes. Below are the episodes nearest in time to the anchor, up to five, in time order. Each 30-second summary (n#) is followed by its record lines that mention the object.
 {chr(10).join(blocks)}
 
 TASK
-{CHOOSE_V5}
+{CHOOSE_RULE}
 
 Return JSON:
 {{"why": "...", "added": [{{"node": "n#", "note": "..."}}]}}"""
@@ -152,7 +136,7 @@ def expand_flow(llm, mv, querier, question, start, board, obj):
             lab2node[f"n{k}"] = nid
             row.append((f"n{k}", nid))
         shown.append(row)
-    user = p_flow_v5(mv, name, question, start, obj["name"], obj.get("owner"), direction, board, shown, ids)
+    user = p_flow(mv, name, question, start, obj["name"], obj.get("owner"), direction, board, shown, ids)
     d = llm.chat_json(system(name, mv.condition), user, "added",
                       max_tokens=SEARCH_MAX_TOKENS, schema=S.flow_pick(list(lab2node)),
                       valid=lambda d: isinstance(d.get("added"), list)

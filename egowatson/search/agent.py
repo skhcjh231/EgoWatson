@@ -14,7 +14,7 @@ from egowatson import llm as L
 from egowatson.search import schemas as S
 from egowatson.search.schemas import SEARCH_MAX_TOKENS
 from egowatson.config import NAMES
-from egowatson.search.anchor import system, find_anchors, K_ANCHORS, EXPAND_V4, expansion_block_v5, _expand_json_v5
+from egowatson.search.anchor import system, find_anchors, K_ANCHORS, EXPAND, expansion_block, _expand_json
 from egowatson.search.board import Board
 from egowatson.memory.memview import MemView
 from egowatson.search.expand_flow import expand_flow, anchor_objects
@@ -83,13 +83,12 @@ def h_expansion(mv, tag, r):
     return head + ("found" if r["found"] else "not found") + f"; {added}."
 
 
-
 # In assess, expansions are chosen by what is missing; the anchor-step wording is unchanged.
 _BY_MISSING_SUBS = [(", to trace what happened to that object. Use it when the question is about that object.",
                      ". Use it when what is missing is what happened to that object."),
                     ("Use it to see what was going on around that moment, such as the situation, the people and the reasons, or to find something that no object leads to.",
                      "Use it when what is missing is what was going on around that moment, such as the situation, the people and the reasons, or something that no object leads to.")]
-EXPAND_MISSING = EXPAND_V4
+EXPAND_MISSING = EXPAND
 for _a, _b in _BY_MISSING_SUBS:
     assert _a in EXPAND_MISSING
     EXPAND_MISSING = EXPAND_MISSING.replace(_a, _b)
@@ -101,9 +100,7 @@ def _clock(x):
     return f"DAY{d + 1} {r // 3600:02d}:{r % 3600 // 60:02d}:{r % 60:02d}"
 
 
-
-
-def agg_mode_v4(cands, found, rounds_left):
+def keep_mode(cands, found, rounds_left):
     """Set the keep mode from the number of new summaries the expansions found -> (mode, selectable labels, min, max).
     1 to K: keep all (all); more than K: keep exactly K (pick); 0: re-expand 0 to K of the previous anchors (restart; 0 on the last call)."""
     labels = [lab for lab, _ in cands]
@@ -115,13 +112,13 @@ def agg_mode_v4(cands, found, rounds_left):
     return "pick", new, K_ANCHORS, K_ANCHORS
 
 
-def p_aggregate_v4(*a, **k):
-    """Build the assess prompt (wrapper around _p_aggregate_v4)."""
-    s = _p_aggregate_v4(*a, **k)
+def p_assess_first(*a, **k):
+    """Build the assess prompt (wrapper around _p_assess_first)."""
+    s = _p_assess_first(*a, **k)
     return s
 
 
-def _p_aggregate_v4(mv, name, question, board, cands, objs, rounds_left, first, expanded, new_nodes, found=None):
+def _p_assess_first(mv, name, question, board, cands, objs, rounds_left, first, expanded, new_nodes, found=None):
     """Evidence = the board minus the last round's new summaries (e#); candidates = the last round's anchors + new summaries (c#).
     The two overlap only in the last round's anchors, whose candidate notes also say how they were expanded. Next anchors come only from the candidates. No history lines."""
     new = set(new_nodes or [])
@@ -138,7 +135,7 @@ def _p_aggregate_v4(mv, name, question, board, cands, objs, rounds_left, first, 
         ol = ", ".join(f"{o_lab} {o['name']}" + (f" [{o['owner']}]" if o["owner"] else "") for o_lab, o in objs[lab]) or "none"
         rows.append(f"{lab} {c['tag']} {c['summary']}\n   note: {note}\n   objects: {ol}")
     latest = max((mv.st.node(n)["t_end"] for n in list(board.nodes()) + [c["node"] for _, c in cands]), default=None)
-    mode, allowed, _, _ = (None, [], 0, 0) if first else agg_mode_v4(cands, found, rounds_left)
+    mode, allowed, _, _ = (None, [], 0, 0) if first else keep_mode(cands, found, rounds_left)
     labs = ", ".join(allowed)
     cand_head = ("Entries just chosen by the search for starting entries; they are already part of the collected evidence." if first else
                  "The starting entries of the last round, which are already part of the collected evidence" + {
@@ -221,59 +218,54 @@ Return JSON:
 {js}"""
 
 
-
-
-
-
-
 def p_aggregate(mv, name, question, board, history, cands, objs, rounds_left, first, expanded=None, new_nodes=None, found=None):
     if not first:
-        return p_aggregate_v5(mv, name, question, board, history, cands, objs, rounds_left, expanded or {}, found)
-    u = S.nodir(p_aggregate_v4(mv, name, question, board, cands, objs, rounds_left, first, expanded or {}, new_nodes, found))
+        return p_assess(mv, name, question, board, history, cands, objs, rounds_left, expanded or {}, found)
+    u = S.nodir(p_assess_first(mv, name, question, board, cands, objs, rounds_left, first, expanded or {}, new_nodes, found))
     return u
 
 
 # ---------------------------------------------------------------- assess prompt
-FAIL_V5 = {"failed": "the step failed", "no_chain": "no summaries above the anchor exist yet at the current time", "point_failed": "the step failed",
+FAIL_TEXT = {"failed": "the step failed", "no_chain": "no summaries above the anchor exist yet at the current time", "point_failed": "the step failed",
            "no_window": "no 5-minute summaries exist yet around the chosen time", "window_failed": "the step failed",
            "no_entries": "no 30-second summaries exist yet in the chosen window", "pick_failed": "the step failed"}
-DIRECTION_V5 = {"after": "forward in time", "before": "backward in time", "both": "backward and forward in time"}
+DIRECTION_TEXT = {"after": "forward in time", "before": "backward in time", "both": "backward and forward in time"}
 
 
-def x_short_v5(mv, r):
+def x_short(mv, r):
     """Text appended to the note of a last-round anchor: what its expansion checked, where, and what it found."""
     new = r.get("new", [])
     got = (f"found {len(new)} new 30-second summar{'y' if len(new) == 1 else 'ies'}" if new else "found no new 30-second summary")
     if r["kind"] == "flow":
         obj = f"\"{r['object']}\"" + (f" (owner: {r['owner']})" if r.get("owner") else "")
         if r["by"] == "exhausted":
-            return f"its flow expansion followed {obj} {DIRECTION_V5[r['direction']]}, but no other 30-second summary mentions it there"
-        res = got if r["by"] == "done" else FAIL_V5.get(r["by"], "the step failed")
-        return f"its flow expansion followed {obj} {DIRECTION_V5[r['direction']]} and {res}"
+            return f"its flow expansion followed {obj} {DIRECTION_TEXT[r['direction']]}, but no other 30-second summary mentions it there"
+        res = got if r["by"] == "done" else FAIL_TEXT.get(r["by"], "the step failed")
+        return f"its flow expansion followed {obj} {DIRECTION_TEXT[r['direction']]} and {res}"
     p = r.get("point")
     if not p:
-        return f"its hierarchical expansion stopped because {FAIL_V5.get(r['by'], 'the step failed')}"
+        return f"its hierarchical expansion stopped because {FAIL_TEXT.get(r['by'], 'the step failed')}"
     head = f"its hierarchical expansion checked \"{p['what']}\" around {p['time']}"
     if r["by"] != "done":
-        return f"{head}, but {FAIL_V5.get(r['by'], 'the step failed')}"
+        return f"{head}, but {FAIL_TEXT.get(r['by'], 'the step failed')}"
     w = f" in the 5-minute window {mv.tag(r['window'])}" if r.get("window") else ""
     return f"{head}{w}; it was {'found' if r['found'] else 'not found'}, and the expansion {got}"
 
 
-def _reanchor_left_v5(history):
+def _reanchor_left(history):
     """Whether an anchor re-search is still left, counted from the anchor sets in the history (one h_anchors line per set)."""
     return sum(1 for h in history if not h.startswith("Round ")) <= MAX_REANCHOR
 
 
-def p_aggregate_v5(*a, **k):
-    """Build the assess prompt (wrapper around _p_aggregate_v5). Expansion descriptions and JSON values come from anchor.expansion_block_v5 and _expand_json_v5."""
-    s = _p_aggregate_v5(*a, **k)
+def p_assess(*a, **k):
+    """Build the assess prompt (wrapper around _p_assess). Expansion descriptions and JSON values come from anchor.expansion_block and _expand_json."""
+    s = _p_assess(*a, **k)
     return s
 
 
-def _p_aggregate_v5(mv, name, question, board, history, cands, objs, rounds_left, expanded, found):
+def _p_assess(mv, name, question, board, history, cands, objs, rounds_left, expanded, found):
     by_missing = rounds_left > 0
-    again = _reanchor_left_v5(history)
+    again = _reanchor_left(history)
     ev = board.sorted()
     notes = {x["node"]: x["note"] for x in board.items}
     notes.update({n: v[0] for n, v in (found or {}).items() if n not in notes})
@@ -287,7 +279,7 @@ def _p_aggregate_v5(mv, name, question, board, history, cands, objs, rounds_left
         ol = ", ".join(f"{o_lab} {o['name']}" + (f" [{o['owner']}]" if o["owner"] else "") for o_lab, o in objs[lab]) or "none"
         rows.append(f"{lab} {c['tag']} {c['summary']}\n   note: {note}\n   objects: {ol}")
     latest = max((mv.st.node(n)["t_end"] for n in list(board.nodes()) + [c["node"] for _, c in cands]), default=None)
-    mode, allowed, _, _ = agg_mode_v4(cands, found, rounds_left)
+    mode, allowed, _, _ = keep_mode(cands, found, rounds_left)
     labs = ", ".join(allowed)
     cand_head = {"all": "The anchors of the last round, which are already in the evidence, and the 30-second summaries their expansions found, which are all kept.",
                  "pick": "The anchors of the last round, which are already in the evidence, and the 30-second summaries their expansions found, which are not in "
@@ -320,7 +312,7 @@ CANDIDATES
              'and later events cannot be found. If it does not suffice, state in one line what is missing and around when to look ("missing").')
     count = {"all": f"exactly {labs} as keys", "pick": f"exactly {K_ANCHORS} of {labs} as keys", "restart": f"0 to {K_ANCHORS} of the anchors as keys"}[mode]
     flow_arg = '"flow" with one of its objects (o#)' + ""
-    val = "each value is " + _expand_json_v5()
+    val = "each value is " + _expand_json()
     if rounds_left == 0:
         last = ("This is the last round: no more expansions follow. " +
                 ("If the evidence does not suffice, anchors are chosen again once, given what is missing." if again else
@@ -359,7 +351,7 @@ TASK
 1. {keep}
 2. {s2}
 3. {s3}
-{expansion_block_v5("aggregate")}
+{expansion_block("aggregate")}
 
 Return JSON:
 {js}"""
@@ -372,7 +364,7 @@ Return JSON:
 TASK
 {rounds}
 1. {keep_v} If the search continues, the {kept} become the anchors of the next round, so give each an expansion: {flow_arg} or "hier".
-{expansion_block_v5("anchor")}
+{expansion_block("anchor")}
 2. {judge} {end}
 
 Return JSON:
@@ -403,7 +395,7 @@ def aggregate(llm, mv, name, question, board, history, cand_nodes, rounds_left, 
         kmax = K_ANCHORS
     allowed, kmin = labels, (1 if v4_first else 0)
     if not first:                                       # the number of new summaries fixes the keep count
-        mode, allowed, kmin, kmax = agg_mode_v4(cands, found, rounds_left)
+        mode, allowed, kmin, kmax = keep_mode(cands, found, rounds_left)
         keep_only = rounds_left == 0 and mode != "restart"
         if rounds_left > 0:            # rounds left: choose expansions by what is missing
             return aggregate_by_missing(llm, mv, name, question, board, history, cands, objs, rounds_left, expanded, new_nodes, found, mode, allowed)
@@ -484,7 +476,7 @@ def aggregate_by_missing(llm, mv, name, question, board, history, cands, objs, r
 
 
 # ---------------------------------------------------------------- rounds
-def rounds_v4(llm, mv, name, question, board, history, T, expanded, anchors, n_round, expand_one):
+def run_rounds(llm, mv, name, question, board, history, T, expanded, anchors, n_round, expand_one):
     """The board (evidence) holds only nodes used as anchors. Anchors are expanded right away with the expansion chosen with them (round 1); after that, each assess call judges
     and picks up to K candidates (previous anchors + summaries the expansions found). Picked nodes join the evidence; if sufficient the search ends, otherwise they are expanded.
     The last call also judges and keeps up to K (evidence only). Per set of anchors: MAX_ROUNDS expansion rounds and MAX_ROUNDS assess calls. -> (end or None, missing, n_round)"""
@@ -506,7 +498,7 @@ def rounds_v4(llm, mv, name, question, board, history, T, expanded, anchors, n_r
                 r["new"].append(x["node"])
         history.append(f"Round {n_round} —\n   " + "\n   ".join(h_expansion(mv, mv.tag(r["start"]), r) for r in results))
         for r in results:
-            expanded.setdefault(r["start"], []).append(x_short_v5(mv, r))
+            expanded.setdefault(r["start"], []).append(x_short(mv, r))
         starts = list(dict.fromkeys(p["node"] for p in plans))
         return results, found, starts + [n for n in found if n not in starts], n_round
 
@@ -548,15 +540,11 @@ def _start(mv, nid):
     return {"node": nid, "view": mv.st.node(nid)["view"], "tag": mv.tag(nid), "summary": mv.summary(nid)}
 
 
-
-
 def with_options(question, options):
     """Multiple choice: the question shown in search prompts = question + options."""
     if not options:
         return question
     return question + "\nOptions:\n" + "\n".join(f"{k}. {v}" for k, v in options.items())
-
-
 
 
 def run(base_llm, mv, emb, embedder, querier, question, options=None, answer_fn=None):
@@ -591,7 +579,7 @@ def run(base_llm, mv, emb, embedder, querier, question, options=None, answer_fn=
         for a in anchors:
             board.add(a["node"], a.get("note") or "", "anchor")
         missing = None
-        end, missing, n_round = rounds_v4(llm, mv, name, question, board, history, T, expanded, anchors, n_round, expand_one)
+        end, missing, n_round = run_rounds(llm, mv, name, question, board, history, T, expanded, anchors, n_round, expand_one)
         if end is not None:
             break
         if reanchors >= MAX_REANCHOR:

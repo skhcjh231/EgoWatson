@@ -94,10 +94,6 @@ Return JSON:
 CTX_MANY = "the higher-level summaries that contain them (from the broadest down to the direct parent) as context"
 
 
-
-
-
-
 def render_entries(entries, start=None, end=None):
     """[{start, end, what}] -> 'HH:MM:SS-HH:MM:SS what' lines (chronological). If start and end are given, entries with times outside the span are dropped."""
     out = []
@@ -113,19 +109,19 @@ def render_entries(entries, start=None, end=None):
 
 # ---- 30-second refinement: keep operation, one operation per object, reason first, cue definition, no copying facts from the context, current people, place and cues shown
 CTX_ONE = "the new higher-level summary as context"
-RULE_V2 = "The higher-level summaries only help resolve references, names and owners; never copy a fact from them that {whose} own evidence does not support."
+CONTEXT_RULE = "The higher-level summaries only help resolve references, names and owners; never copy a fact from them that {whose} own evidence does not support."
 
-def _obj_v2(o):
+def _obj_line(o):
     if not o.get("owner"):
         return o["name"]
     return f'{o["name"]} (owner {o["owner"]}, cue "{o["cue"]}")' if o.get("cue") else f'{o["name"]} (owner {o["owner"]})'
 
-def refine_30s_v2(name, parent, siblings, n_ctx=1, mode="keepdel"):
+def refine_30s(name, parent, siblings, n_ctx=1, mode="keepdel"):
     parts = []
     for s in siblings:
         parts.append(f"### {s['id']}  [{s['day']} {s['start']}-{s['end']}]\ncurrent text: {s['text']}\n"
                      f"current persons: {', '.join(s['persons']) or '(none)'}\ncurrent place: {s['place'] or '(none)'}\n"
-                     f"current objects: {', '.join(_obj_v2(o) for o in s['objects']) or '(none)'}\nrecords:\n{raw_block(s['lines'])}")
+                     f"current objects: {', '.join(_obj_line(o) for o in s['objects']) or '(none)'}\nrecords:\n{raw_block(s['lines'])}")
     ctx = CTX_ONE if n_ctx == 1 else CTX_MANY
     ops = ["- keep: the current object stays as it is,",
            '- specify: the current object gets a more specific name ("to") or an owner ("owner" and "cue"),',
@@ -135,7 +131,7 @@ def refine_30s_v2(name, parent, siblings, n_ctx=1, mode="keepdel"):
     ops.append('- add: an object in the records that is now identifiable from the context ("to", "lines", and "owner" and "cue" if it has an owner).')
     kinds = "keep|specify|merge|delete|add" if mode == "keepdel" else "keep|specify|merge|add"
     return system(name), f"""Task: edit each 30-second entry below, using {ctx}. Each entry's own records are its evidence.
-{RULE_V2.format(whose="the entry's")}
+{CONTEXT_RULE.format(whose="the entry's")}
 
 Context:
 {parent}
@@ -154,14 +150,14 @@ Return JSON:
 {{"nodes": [{{"id": "<entry id>", "text": "<edited text>", "persons": ["..."], "place": "<place or null>",
   "object_ops": [{{"name": "<current object name, or null for add>", "reason": "...", "op": "{kinds}", "to": null, "owner": null, "cue": null, "lines": []}}]}}]}}"""
 
-def refine_upper_v2(name, level, parent, siblings, child_level, n_ctx=1):
+def refine_upper(name, level, parent, siblings, child_level, n_ctx=1):
     parts = []
     for s in siblings:
         parts.append(f"### {s['id']}  [{s['day']} {s['start']}-{s['end']}]\ncurrent summary:\n{s['text']}\n"
                      f"its {LEVEL_NAME[child_level]} summaries:\n{_summaries(s['day'], s['children'])}")
     ctx = CTX_ONE if n_ctx == 1 else CTX_MANY
     return system(name), f"""Task: edit each {LEVEL_NAME[level]} summary below, using {ctx}. Each summary's own {LEVEL_NAME[child_level]} summaries are its evidence. Edit each summary entry by entry as described under EDITING, keeping its entries and their time ranges.
-{RULE_V2.format(whose="the summary's")}
+{CONTEXT_RULE.format(whose="the summary's")}
 
 Context:
 {parent}
@@ -171,6 +167,5 @@ Summaries:
 
 Return JSON:
 {{"nodes": [{{"id": "<summary id>", "entries": [{ENTRY}]}}]}}"""
-
 
 

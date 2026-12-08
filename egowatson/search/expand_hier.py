@@ -8,7 +8,7 @@ Output: {added: [{node, note}], point, window, found, by, trace}. The point uses
 """
 from egowatson.config import NAMES
 from egowatson.search.anchor import system, _timestamp
-from egowatson.search.expand_flow import evidence_v5, CHOOSE_V5, anchor_block_v5
+from egowatson.search.expand_flow import evidence_block, CHOOSE_RULE, anchor_block
 from egowatson.search import schemas as S
 from egowatson.search.schemas import SEARCH_MAX_TOKENS
 
@@ -27,39 +27,23 @@ def raw_lines(mv, nid, view):
     return out
 
 
-
-
-
-
-
-
-
-
-
-
 SPAN = "30-minute"   # span of the 5-minute window list
 
 
-
-
-
-
-
-
 # ---------------------------------------------------------------- prompts
-def _check_block_v5(point, why):
+def _check_block(point, why):
     return (f"TIMESTAMP TO CHECK\nThe first step of this expansion read the summaries above the anchor and chose to check this around {point['time']}, "
             f"seen in the {LEVEL_NAME.get(point['level'], point['level'])} summary: {point['what']}\nIts reason: {why or '(not given)'}")
 
 
-def p_point_v5(mv, name, question, start, chain, board):
+def p_point(mv, name, question, start, chain, board):
     blocks = [f"{LEVEL_NAME[mv.st.node(nid)['level']]} summary {mv.tag(nid)}\n{mv.summary(nid)}" for nid in chain]
     return f"""{mv.now_line()}
 Question from {name}: {question}
 
-{anchor_block_v5(start, "This step starts a hierarchical expansion")}
+{anchor_block(start, "This step starts a hierarchical expansion")}
 
-{evidence_v5(mv, board, False)}
+{evidence_block(mv, board, False)}
 
 SUMMARIES ABOVE THE ANCHOR
 The summaries that contain the anchor, from its day summary down to its 5-minute summary, as far as they exist at the current time. Each is a list of events, each event starting with its time span. These summaries only show where to look; the next steps read 30-second summaries there.
@@ -73,7 +57,7 @@ Return JSON:
 {{"why": "...", "point": {{"level": "day|3h|30m|5m", "time": "DAY# HH:MM:SS", "what": "..."}}}}"""
 
 
-def p_window_v5(mv, name, question, start, point, why, wins, board):
+def p_window(mv, name, question, start, point, why, wins, board):
     t = _timestamp(point["time"])
     lines = []
     for lab, nid in wins:
@@ -83,11 +67,11 @@ def p_window_v5(mv, name, question, start, point, why, wins, board):
     return f"""{mv.now_line()}
 Question from {name}: {question}
 
-{anchor_block_v5(start, "This step is part of a hierarchical expansion")}
+{anchor_block(start, "This step is part of a hierarchical expansion")}
 
-{_check_block_v5(point, why)}
+{_check_block(point, why)}
 
-{evidence_v5(mv, board, False)}
+{evidence_block(mv, board, False)}
 
 5-MINUTE WINDOWS
 The 5-minute summaries (w#) of the {SPAN} window that contains {point['time']}, in time order. The one marked (timestamp) contains that time.
@@ -100,26 +84,26 @@ Return JSON:
 {{"why": "...", "window": "w#"}}"""
 
 
-def p_pick_v5(mv, name, question, start, point, why, window, nodes, board):
+def p_pick(mv, name, question, start, point, why, window, nodes, board):
     blocks = ["\n".join([f"{lab} {mv.tag(nid)} {mv.summary(nid)}"] + raw_lines(mv, nid, mv.st.node(nid)["view"])) for lab, nid in nodes]
     return f"""{mv.now_line()}
 Question from {name}: {question}
 
-{anchor_block_v5(start, "This step is part of a hierarchical expansion")}
+{anchor_block(start, "This step is part of a hierarchical expansion")}
 
-{_check_block_v5(point, why)}
+{_check_block(point, why)}
 
 CHOSEN WINDOW
 The second step of this expansion chose this 5-minute window: {mv.tag(window)} {mv.summary(window)}
 
-{evidence_v5(mv, board, True)}
+{evidence_block(mv, board, True)}
 
 30-SECOND SUMMARIES TO CHOOSE FROM
 The 30-second summaries (n#) of the chosen window, in time order, each followed by its records.
 {chr(10).join(blocks)}
 
 TASK
-1. {CHOOSE_V5}
+1. {CHOOSE_RULE}
 2. Say whether what the first step chose to check was found in these summaries ("found").
 
 Return JSON:
@@ -129,12 +113,6 @@ Return JSON:
 def _point_ok(p, q):
     t = _timestamp(p.get("time")) if isinstance(p, dict) else None
     return isinstance(p, dict) and p.get("level") in LEVELS and t is not None and t <= q and str(p.get("what") or "").strip()
-
-
-
-
-
-
 
 
 def window_container(mv, view, t):
@@ -151,18 +129,6 @@ def windows_in(mv, cont):
     return mv.children(cont)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 def expand_hier(llm, mv, querier, question, start, board, k=0):
     """start = anchor {node, view, tag, summary}, board = the board at the start of the round [{node, note}] (read only)."""
     name, view = NAMES[querier], mv.st.node(start["node"])["view"]
@@ -171,7 +137,7 @@ def expand_hier(llm, mv, querier, question, start, board, k=0):
     if not chain:
         out["by"] = "no_chain"; return out
     # 2) one point to check
-    user = p_point_v5(mv, name, question, start, chain, board)
+    user = p_point(mv, name, question, start, chain, board)
     d = llm.chat_json(system(name, mv.condition), user, "point", max_tokens=SEARCH_MAX_TOKENS,
                       schema=S.hier_point(LEVELS), valid=lambda d: _point_ok(d.get("point"), mv.q))
     out["trace"]["point_out"] = d
@@ -184,7 +150,7 @@ def expand_hier(llm, mv, querier, question, start, board, k=0):
     if not wins:
         out["by"] = "no_window"; return out
     wl = dict(wins)
-    user = p_window_v5(mv, name, question, start, p, d.get("why"), wins, board)
+    user = p_window(mv, name, question, start, p, d.get("why"), wins, board)
     dw = llm.chat_json(system(name, mv.condition), user, "window", max_tokens=SEARCH_MAX_TOKENS,
                        schema=S.hier_window(list(wl)), valid=lambda d: d.get("window") in wl)
     out["trace"]["window_out"] = dw
@@ -196,7 +162,7 @@ def expand_hier(llm, mv, querier, question, start, board, k=0):
     if not nodes:
         out["by"] = "no_entries"; return out
     lab2node = dict(nodes)
-    user = p_pick_v5(mv, name, question, start, p, d.get("why"), out["window"], nodes, board)
+    user = p_pick(mv, name, question, start, p, d.get("why"), out["window"], nodes, board)
     dp = llm.chat_json(system(name, mv.condition), user, "added", max_tokens=SEARCH_MAX_TOKENS,
                        schema=S.hier_pick(list(lab2node)),
                        valid=lambda d: isinstance(d.get("added"), list) and isinstance(d.get("found"), bool)

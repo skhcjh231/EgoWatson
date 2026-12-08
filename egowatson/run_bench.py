@@ -125,7 +125,6 @@ def one(it, llm, emb, em, path, tpath):
     return rec
 
 
-
 def summary(path, bench):
     R = [json.loads(l) for l in open(path)]
     COLUMNS = COLUMNS_ALL[bench]

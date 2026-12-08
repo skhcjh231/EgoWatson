@@ -171,7 +171,7 @@ class DayBuilder:
             return []
         sibs = [{"id": k["id"], "day": self.day, "start": k["start"], "end": k["end"], "text": self.st.version(k["id"])[0],
                  "children": [x[:3] for x in self._latest(self.st.children(k["id"]))]} for k in kids]
-        sysm, user = P.refine_upper_v2(self.name, kids[0]["level"], pctx, sibs, CHILD[kids[0]["level"]], n_ctx)
+        sysm, user = P.refine_upper(self.name, kids[0]["level"], pctx, sibs, CHILD[kids[0]["level"]], n_ctx)
         win = {k["id"]: (k["start"], k["end"]) for k in kids}
         d = self.llm.chat_json(sysm, user, "nodes", max_tokens=12000)        # day level: rewrites up to 8 3-hour siblings
         got = {x.get("id"): P.render_entries(x.get("entries"), *win.get(x.get("id"), (None, None))) for x in d.get("nodes") or []}
@@ -195,7 +195,7 @@ class DayBuilder:
         for x in sibs:
             x["persons"] = sorted(e["name"] for e in x["ents"] if e["type"] == "person")
             x["place"] = next((e["name"] for e in x["ents"] if e["type"] == "place"), None)
-        sysm, user = P.refine_30s_v2(self.name, pctx, sibs, n_ctx, 'keepdel')
+        sysm, user = P.refine_30s(self.name, pctx, sibs, n_ctx, 'keepdel')
         d = self.llm.chat_json(sysm, user, "nodes", max_tokens=12000)
         got = {x.get("id"): x for x in d.get("nodes") or []}
         with self.wl:

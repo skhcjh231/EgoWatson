@@ -6,16 +6,6 @@ SEARCH_MAX_TOKENS = 4096   # output token limit for search calls (smaller limits
 OPT_STATES = ["supported", "ruled out", "open"]
 
 
-def option_labels(question):
-    """Parse the 'Options:' lines appended by agent.with_options into ['A', 'B', ...] ([] if there are no options)."""
-    i = question.find("\nOptions:\n")
-    if i < 0:
-        return []
-    return [ln[0] for ln in question[i + 10:].split("\n") if len(ln) > 2 and ln[1] == "." and ln[0].isalpha()]
-
-
-
-
 _NODIR_SUBS = [('"flow" (an object o# of that entry and a direction: before, after or both)', '"flow" (an object o# of that entry)'),
                ('{"action": "flow", "object": "o#", "direction": "before|after|both"}', '{"action": "flow", "object": "o#"}'),
                ('to its five nearest mention episodes earlier ("before"), later ("after") or on both sides,', 'to the five mention episodes nearest to it, before or after it,')]
@@ -26,10 +16,6 @@ def nodir(text):
     for a, b in _NODIR_SUBS:
         text = text.replace(a, b)
     return text
-
-
-
-
 
 
 STR = {"type": "string"}
@@ -43,8 +29,6 @@ def obj(**props):
 
 def enum(values):
     return {"type": "string", "enum": list(values)}
-
-
 
 
 def arr(item, lo=None, hi=None):
@@ -67,23 +51,7 @@ TIME_RANGE = {"anyOf": [{"type": "null"}, obj(start=STR, end=STR)]}
 ROUTE = obj(why=STR, route=enum(["index", "semantic"]), object=NSTR, owner=NSTR, owner_cue=NSTR, time_range=TIME_RANGE, statement=NSTR)
 
 
-
-
-def route_opt(option_labels):
-    """ROUTE plus, for each answer option, the object that option refers to (null if none)."""
-    return obj(why=STR, route=enum(["index", "semantic"]), object=NSTR, owner=NSTR, owner_cue=NSTR, time_range=TIME_RANGE, statement=NSTR,
-               option_objects=obj(**{k: NSTR for k in option_labels}))
-
-
-def anchors_index(episode_labels, node_labels, k):
-    return obj(why=STR, anchors=arr(obj(episode=enum(episode_labels), node=enum(node_labels), note=STR), 1, k))
-
-
-def anchors_semantic(node_labels, k):
-    return obj(why=STR, anchors=arr(obj(node=enum(node_labels), note=STR), 1, k))
-
-
-def anchors_v4(node_labels, obj_labels, k):
+def anchor_schema(node_labels, obj_labels, k):
     """Anchors, each with its first expansion (flow = object o# / hier). The code checks that the object belongs to that anchor."""
     opts = [obj(action=enum(["hier"]))]
     if obj_labels:
@@ -99,12 +67,6 @@ def flow_pick(node_labels):
 
 def hier_point(levels):
     return obj(why=STR, point=obj(level=enum(levels), time=STR, what=STR))
-
-
-
-
-
-
 
 
 def hier_window(window_labels):
@@ -175,6 +137,3 @@ def aggregate_by_missing(objs_by_cand, mode, k):
     return {"anyOf": [{"type": "object", "properties": p, "required": list(p), "additionalProperties": False} for p in (done, more)]}
 
 
-# Name selection for the index route
-def name_select(name_labels, k):
-    return obj(why=STR, names=arr(enum(name_labels), 1, k))

@@ -11,14 +11,6 @@ ANSWER_THINKING = True     # reasoning on: answers from the same board are much 
 ANSWER_MAX_TOKENS = 8192
 
 
-
-
-
-
-
-
-
-
 def _clock(x):
     """Absolute seconds (DAY1 00:00 = 0) -> 'DAY<n> HH:MM:SS'."""
     x = int(x); d, r = divmod(x, 86400)
@@ -36,9 +28,7 @@ def _records_reordered(mv, board):
     return "\n\n".join(out)
 
 
-
-
-def p_answer_variant(mv, querier, question, board, trace):
+def p_answer(mv, querier, question, board, trace):
     head = f"Question from {NAMES[querier]}: {question}\nCurrent time: {mv.query_time}"
     rec = ("Records found in the memory (chronological; each is a 30-second entry with its original records, "
            + "its summary, and the note written by the search step that chose it):\n\n" + _records_reordered(mv, board))
@@ -48,7 +38,7 @@ def p_answer_variant(mv, querier, question, board, trace):
 def answer(mv, querier, question, board, llm=None, trace=None):
     llm = llm or common.LLM(url=random.choice(LLM_URLS), model=LLM_MODEL, thinking=ANSWER_THINKING, max_tokens=ANSWER_MAX_TOKENS)
     system = common.system_prompt(querier, mv.query_time, has_records=True)
-    user = p_answer_variant(mv, querier, question, board, trace)
+    user = p_answer(mv, querier, question, board, trace)
     r = llm.chat(system, user)
     retried = False
     if not r["content"].strip() and llm.thinking:
@@ -58,23 +48,6 @@ def answer(mv, querier, question, board, llm=None, trace=None):
     out = common.parse_answer(r["content"])
     out.update({"raw": r["content"], "usage": r["usage"], "retried_no_thinking": retried})
     return out
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # ---------------------------------------------------------------- multiple choice (existing benchmarks: Ego-R1-Bench, EgoLifeQA, EgoMem, EgoMemReason)
@@ -88,7 +61,7 @@ def answer_mcq(mv, querier, question, board, options, llm=None, trace=None):
     llm = llm or common.LLM(url=random.choice(LLM_URLS), model=LLM_MODEL, thinking=ANSWER_THINKING, max_tokens=ANSWER_MAX_TOKENS)
     system = common.system_prompt(querier, mv.query_time, has_records=True).replace(common.ANSWER_FORMAT, MCQ_FORMAT)
     opts = "\n".join(f"{k}. {v}" for k, v in options.items())
-    body = p_answer_variant(mv, querier, question, board, trace)
+    body = p_answer(mv, querier, question, board, trace)
     user = f"{body}\n\nOptions:\n{opts}"
     r = llm.chat(system, user)
     retried = False
