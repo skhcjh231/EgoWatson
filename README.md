@@ -122,7 +122,7 @@ Qwen3.6-27B-FP8 as the translation model and `--skip-sync`). It writes one `.jso
 
 Most official transcript blocks already have an English line, but some have only a Chinese line. EgoCITE has no
 transcript translation step, so translate those blocks with `egowatson/preprocess/translate_transcripts.py`, which uses EgoCITE's translation
-prompt and LLM client in the same way (clone EgoCITE and install its requirements first). Then build the corpus.
+prompt and LLM client in the same way (clone EgoCITE; the packages its client needs are in `requirements.txt`). Then build the corpus.
 
 ```bash
 python -m egowatson.preprocess.translate_transcripts --egolife data/egolife/EgoLifeCap --egocite <EgoCITE>
@@ -156,11 +156,13 @@ and by person).
 
 **Existing EgoLife benchmarks (accuracy, %)**
 
-| Method | EgoLifeQA Ent. | Evt. | Hab. | Rel. | Task | Avg. | EgoMem Sgl. | Mul. | Det. | Time | Avg. | Ego-R1-Bench Avg. |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| WorldMM | 46.1 | 41.3 | 49.5 | 49.2 | 54.6 | 46.4 | 77.8 | 77.3 | 84.6 | 58.1 | 74.8 | 66.3 |
-| EgoCITE | 62.7 | 59.5 | **58.8** | 63.6 | **67.0** | 61.5 | **83.5** | **78.2** | 88.3 | 67.6 | 79.9 | 73.0 |
-| **Ours** | **64.7** | **59.9** | **58.8** | **63.8** | 65.9 | **62.0** | **83.5** | 76.4 | **89.2** | **72.1** | **80.5** | **75.7** |
+<table>
+<tr><th rowspan="2">Method</th><th colspan="6">EgoLifeQA</th><th colspan="5">EgoMem</th><th>Ego-R1-Bench</th></tr>
+<tr><th>EntityLog</th><th>EventRecall</th><th>HabitInsight</th><th>RelationMap</th><th>TaskMaster</th><th>Avg.</th><th>Single event</th><th>Multi event</th><th>Event detail</th><th>Time query</th><th>Avg.</th><th>Avg.</th></tr>
+<tr><td>WorldMM</td><td>46.1</td><td>41.3</td><td>49.5</td><td>49.2</td><td>54.6</td><td>46.4</td><td>77.8</td><td>77.3</td><td>84.6</td><td>58.1</td><td>74.8</td><td>66.3</td></tr>
+<tr><td>EgoCITE</td><td>62.7</td><td>59.5</td><td><b>58.8</b></td><td>63.6</td><td><b>67.0</b></td><td>61.5</td><td><b>83.5</b></td><td><b>78.2</b></td><td>88.3</td><td>67.6</td><td>79.9</td><td>73.0</td></tr>
+<tr><td><b>Ours</b></td><td><b>64.7</b></td><td><b>59.9</b></td><td><b>58.8</b></td><td><b>63.8</b></td><td>65.9</td><td><b>62.0</b></td><td><b>83.5</b></td><td>76.4</td><td><b>89.2</b></td><td><b>72.1</b></td><td><b>80.5</b></td><td><b>75.7</b></td></tr>
+</table>
 
 **EgoWatson (average over all 447 questions, %)**
 
