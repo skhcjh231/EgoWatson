@@ -5,11 +5,11 @@
   Whether to follow further is decided by the assess call through the next anchors.
 Output: {added: [{node, note}], object, owner, direction, n_shown, by, trace}
 """
-from config import NAMES
-from memview import episodes
-from anchor import system
-import schemas as S
-from schemas import SEARCH_MAX_TOKENS
+from egowatson.config import NAMES
+from egowatson.memory.memview import episodes
+from egowatson.search.anchor import system
+from egowatson.search import schemas as S
+from egowatson.search.schemas import SEARCH_MAX_TOKENS
 import json
 
 BATCH = 5        # number of episodes shown (one batch)

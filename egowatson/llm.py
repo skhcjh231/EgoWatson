@@ -1,7 +1,7 @@
 """llm.py - local vLLM calls + response cache (SQLite) + JSON parsing. The same (model, prompt, settings) is never sent twice (for reruns and resuming)."""
 import hashlib, json, re, sqlite3, threading, time
 import random
-from config import LLM_URLS, LLM_MODEL, LLM_CACHE
+from egowatson.config import LLM_URLS, LLM_MODEL, LLM_CACHE
 
 # JSON output mode: "schema" = vLLM schema enforcement (response_format json_schema, default), "prompt" = prompt instruction only (for comparison)
 JSON_MODE = "schema"

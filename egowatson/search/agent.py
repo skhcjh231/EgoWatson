@@ -10,16 +10,16 @@
 """
 import threading
 from concurrent.futures import ThreadPoolExecutor
-import llm as L
-import schemas as S
-from schemas import SEARCH_MAX_TOKENS
-from config import NAMES
-from anchor import system, find_anchors, K_ANCHORS, EXPAND_V4, expansion_block_v5, _expand_json_v5
-from board import Board
-from memview import MemView
-from expand_flow import expand_flow, anchor_objects
-from expand_hier import expand_hier
-from answer import answer
+from egowatson import llm as L
+from egowatson.search import schemas as S
+from egowatson.search.schemas import SEARCH_MAX_TOKENS
+from egowatson.config import NAMES
+from egowatson.search.anchor import system, find_anchors, K_ANCHORS, EXPAND_V4, expansion_block_v5, _expand_json_v5
+from egowatson.search.board import Board
+from egowatson.memory.memview import MemView
+from egowatson.search.expand_flow import expand_flow, anchor_objects
+from egowatson.search.expand_hier import expand_hier
+from egowatson.search.answer import answer
 
 MAX_ROUNDS = 3     # rounds per set of anchors
 MAX_REANCHOR = 1   # anchor re-searches per question

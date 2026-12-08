@@ -7,16 +7,16 @@ Benchmarks (each question is answered from the memory of the participant who ask
   egolifeqa : EgoLifeQA for all six participants, 2,905 questions, <BENCH>/Ego-R1-Data/Ego-QA-4.4K/manual-2.9K/{person}.json
 The options are appended to the question in every search prompt, and the answer step picks one letter (answer.answer_mcq).
 Output: <out>/<bench>/answers.jsonl, traces.jsonl (search trace per question), summary.md (accuracy by question type and by person).
-Usage: python run_bench.py --bench egor1 [--split manual|gemini|all] [--workers 150] [--limit N]
+Usage: python -m egowatson.run_bench --bench egor1 [--split manual|gemini|all] [--workers 150] [--limit N]
 """
 import argparse, functools, glob, json, os, threading, time, collections
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import common
-import llm as L
-from memview import MemView
-from embed_index import Embedder, EmbIndex
-from agent import run
-from answer import answer_mcq
+from egowatson import common
+from egowatson import llm as L
+from egowatson.memory.memview import MemView
+from egowatson.memory.embed_index import Embedder, EmbIndex
+from egowatson.search.agent import run
+from egowatson.search.answer import answer_mcq
 
 BENCH = os.environ.get("EGOWATSON_BENCH", f"{common.DATA}/benchmarks")
 

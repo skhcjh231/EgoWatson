@@ -3,7 +3,7 @@ Two display forms:
   - short(): for search calls - time + note ("Evidence collected so far" in the expand and assess calls)
   - full():  for the answer step - time + 30-second summary (version visible at the query time) + original records (with times) + note
 """
-from expand_hier import raw_lines
+from egowatson.search.expand_hier import raw_lines
 
 
 class Board:

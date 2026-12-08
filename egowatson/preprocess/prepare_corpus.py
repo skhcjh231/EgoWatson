@@ -10,11 +10,11 @@ The official DenseCaption is in Chinese, so its text is taken from the translati
 line (English) is read, or the translated line for a block without an English line; transcript lines start with "<speaker>: ".
 Output: one JSON line per block {key, view, day, kind (caption|speech), speaker, start, end, t0, t1, text},
 where t0/t1 are seconds since DAY1 00:00:00.
-Usage: python prepare_corpus.py --egolife <EgoLifeCap folder> --translated <EgoCITE translated folder>
+Usage: python -m egowatson.preprocess.prepare_corpus --egolife <EgoLifeCap folder> --translated <EgoCITE translated folder>
        [--transcript-translated data/egolife/transcript_translated.jsonl] [--out data/egolife/corpus.jsonl]
 """
 import argparse, glob, json, os, re
-import common
+from egowatson import common
 
 KINDS = [("DenseCaption", "caption"), ("Transcript", "speech")]
 _SPEAKER = re.compile(r"^\s*([^:：]{1,20})[:：]")

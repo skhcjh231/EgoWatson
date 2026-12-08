@@ -3,9 +3,9 @@ The system prompt, answer format and parser are shared with the compared systems
 Output = {answer, abstain, evidence (time citations from the answer text), parse_fail, ...}.
 """
 import json, random, re
-import common
-from config import NAMES, LLM_URLS, LLM_MODEL
-from expand_hier import raw_lines
+from egowatson import common
+from egowatson.config import NAMES, LLM_URLS, LLM_MODEL
+from egowatson.search.expand_hier import raw_lines
 
 ANSWER_THINKING = True     # reasoning on: answers from the same board are much less accurate without it
 ANSWER_MAX_TOKENS = 8192

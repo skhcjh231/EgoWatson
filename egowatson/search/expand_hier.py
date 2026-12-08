@@ -6,11 +6,11 @@
   4) 30-second nodes (up to 10) of that window + record lines -> nodes to use as evidence with notes, and whether it was found (1 LLM call)
 Output: {added: [{node, note}], point, window, found, by, trace}. The point uses the anchor's view.
 """
-from config import NAMES
-from anchor import system, _timestamp
-from expand_flow import evidence_v5, CHOOSE_V5, anchor_block_v5
-import schemas as S
-from schemas import SEARCH_MAX_TOKENS
+from egowatson.config import NAMES
+from egowatson.search.anchor import system, _timestamp
+from egowatson.search.expand_flow import evidence_v5, CHOOSE_V5, anchor_block_v5
+from egowatson.search import schemas as S
+from egowatson.search.schemas import SEARCH_MAX_TOKENS
 
 LEVELS = ["day", "3h", "30m", "5m"]
 LEVEL_NAME = {"day": "day", "3h": "3-hour", "30m": "30-minute", "5m": "5-minute"}

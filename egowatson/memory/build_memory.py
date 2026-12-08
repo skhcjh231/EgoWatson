@@ -16,18 +16,17 @@ Levels: records -> 30-second -> 5-minute -> 30-minute -> 3-hour -> day (per pers
   At search time only versions, mentions and ownership claims with created_at <= the query time q are visible.
 Entities (people, objects, places) are output by the 30-second create and edit calls together with the text, validated by rules in code (entities.py), and stored per version.
 
-Usage: python build_memory.py [--views A3_TASHA] [--days DAY2] [--until 12:00:00] [--workers 42] [--par 4]
+Usage: python -m egowatson.memory.build_memory [--views A3_TASHA] [--days DAY2] [--until 12:00:00] [--workers 42] [--par 4]
 Resume: finished spans are recorded in the done table, so rerunning continues where it stopped. LLM responses are cached.
 """
-import argparse, collections, concurrent.futures as cf, json, math, os, sys, threading, time, traceback
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import common                                                      # noqa: E402
-from config import BUILD_DIR, CAND_DIR, LEVELS, SPAN, CHILD, PARENT, VIEWS, NAMES  # noqa: E402
-from store import Store                                            # noqa: E402
-from llm import LLM                                                # noqa: E402
-import prompts as P                                                # noqa: E402
+import argparse, collections, concurrent.futures as cf, json, math, os, threading, time, traceback
+from egowatson import common                                                      # noqa: E402
+from egowatson.config import BUILD_DIR, CAND_DIR, LEVELS, SPAN, CHILD, PARENT, VIEWS, NAMES  # noqa: E402
+from egowatson.memory.store import Store                                            # noqa: E402
+from egowatson.llm import LLM                                                # noqa: E402
+from egowatson.memory import prompts as P                                                # noqa: E402
 DAG_SMALL_CACHE = False
-import entities as E                                               # noqa: E402
+from egowatson.memory import entities as E                                               # noqa: E402
 
 
 def hms(x):

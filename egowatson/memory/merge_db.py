@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """merge_db.py - merge the per-person, per-day build databases (build/*.sqlite) into one database for search (memory.sqlite).
 Entity ids are determined by (type, normalized name, owner), so the same object gets the same id across people, which links views in the multi condition."""
-import glob, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from config import BUILD_DIR, MERGED_DB  # noqa: E402
-from store import Store  # noqa: E402
+import glob, os
+from egowatson.config import BUILD_DIR, MERGED_DB  # noqa: E402
+from egowatson.memory.store import Store  # noqa: E402
 
 TABLES = ["nodes", "raw", "versions", "entities", "mentions", "aliases", "owns", "log"]
 

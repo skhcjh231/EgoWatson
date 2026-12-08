@@ -5,7 +5,7 @@ the four user prompts (30-second creation / higher-level creation / 30-second si
 All calls for the same person share the system prompt, so the vLLM prefix cache is reused. All calls output JSON with reasoning off.
 """
 import json
-from config import PLACES
+from egowatson.config import PLACES
 _EDITING_BLOCK = """EDITING
 - An edit only replaces pronouns and vague references (e.g. "it", "the box") with the specific person or object when the given context makes it clear, and makes names consistent across entries.
 - An edit keeps every fact, adds no fact, and returns the text unchanged if nothing needs to change.

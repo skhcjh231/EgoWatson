@@ -56,6 +56,25 @@ to collect related evidence. **Assess** decides whether the collected evidence s
 
 ## 3. Running on EgoLifeQA, EgoMem and Ego-R1-Bench
 
+### Repository layout
+
+```
+egowatson/
+├── common.py, config.py, llm.py   # paths and settings, shared helpers, vLLM client with a response cache
+├── preprocess/                    # build the English input corpus
+│   ├── translate_transcripts.py
+│   └── prepare_corpus.py
+├── memory/                        # build the hierarchical memory and the object index
+│   ├── nlp_candidates.py, build_memory.py, merge_db.py, embed_index.py
+│   └── prompts.py, entities.py, store.py, memview.py
+├── search/                        # search agent: anchor, expand, assess, answer
+│   └── agent.py, anchor.py, expand_flow.py, expand_hier.py, board.py, answer.py, schemas.py
+└── run_bench.py                   # run on EgoLifeQA, EgoMem and Ego-R1-Bench
+assets/                            # figures of this README
+```
+
+All commands below are run from the repository root.
+
 ### 3.1 Environment
 
 ```bash
@@ -102,21 +121,21 @@ Qwen3.6-27B-FP8 as the translation model and `--skip-sync`). It writes one `.jso
 `output/preprocess/translated/` folder.
 
 Most official transcript blocks already have an English line, but some have only a Chinese line. EgoCITE has no
-transcript translation step, so translate those blocks with `translate_transcripts.py`, which uses EgoCITE's translation
+transcript translation step, so translate those blocks with `egowatson/preprocess/translate_transcripts.py`, which uses EgoCITE's translation
 prompt and LLM client in the same way (clone EgoCITE and install its requirements first). Then build the corpus.
 
 ```bash
-python translate_transcripts.py --egolife data/egolife/EgoLifeCap --egocite <EgoCITE>
-python prepare_corpus.py --egolife data/egolife/EgoLifeCap --translated <EgoCITE>/output/preprocess/translated
+python -m egowatson.preprocess.translate_transcripts --egolife data/egolife/EgoLifeCap --egocite <EgoCITE>
+python -m egowatson.preprocess.prepare_corpus --egolife data/egolife/EgoLifeCap --translated <EgoCITE>/output/preprocess/translated
 ```
 
 ### 3.4 Build the memory
 
 ```bash
-python nlp_candidates.py          # noun-phrase candidates per record (spaCy, CPU)
-python build_memory.py            # hierarchical summaries with top-down refinement, one database per person and day
-python merge_db.py                # merge into data/memory/memory.sqlite
-python embed_index.py             # embed every version of every 30-second summary and every object name
+python -m egowatson.memory.nlp_candidates   # noun-phrase candidates per record (spaCy, CPU)
+python -m egowatson.memory.build_memory     # hierarchical summaries with top-down refinement, one database per person and day
+python -m egowatson.memory.merge_db         # merge into data/memory/memory.sqlite
+python -m egowatson.memory.embed_index      # embed every version of every 30-second summary and every object name
 ```
 
 LLM responses are cached in `data/memory/llm_cache.sqlite`, so an interrupted step resumes without repeating calls.
@@ -125,7 +144,7 @@ LLM responses are cached in `data/memory/llm_cache.sqlite`, so an interrupted st
 
 ```bash
 for b in egolifeqa egomem egor1; do
-  python run_bench.py --bench $b --workers 150
+  python -m egowatson.run_bench --bench $b --workers 150
 done
 ```
 

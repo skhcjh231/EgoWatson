@@ -9,11 +9,11 @@ in Chinese are mapped to English with a fixed table (other Chinese names are kep
 Output (read by prepare_corpus.py --transcript-translated), one JSON line per translated block:
   {"src_file", "block_no", "speaker_zh", "speaker_en", "body_zh", "body_en", "line_en"}
 The script resumes from an existing output file.
-Usage: python translate_transcripts.py --egolife <EgoLifeCap folder> --egocite <EgoCITE repository>
+Usage: python -m egowatson.preprocess.translate_transcripts --egolife <EgoLifeCap folder> --egocite <EgoCITE repository>
 """
 import argparse, glob, json, os, re, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import common
+from egowatson import common
 
 CJK = re.compile(r"[一-鿿]")
 SP = re.compile(r"^\s*([^:：]{1,20}?)\s*[:：]\s*(.*)$")

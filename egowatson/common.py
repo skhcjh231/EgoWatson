@@ -2,7 +2,7 @@
 import json, os, re, time
 from typing import Dict
 
-DATA = os.environ.get("EGOWATSON_DATA", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
+DATA = os.environ.get("EGOWATSON_DATA", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"))
 CORPUS = os.environ.get("EGOWATSON_CORPUS", f"{DATA}/egolife/corpus.jsonl")   # built by prepare_corpus.py
 VLLM_URL = os.environ.get("EGOWATSON_VLLM_URLS", "http://localhost:8000/v1").split(",")[0]
 VLLM_MODEL = os.environ.get("EGOWATSON_VLLM_MODEL", "Qwen/Qwen3.6-27B-FP8")

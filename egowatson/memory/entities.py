@@ -5,7 +5,7 @@
 Name normalization only lowercases and strips parentheses, articles and possessives (singular names are requested in the prompt; code does not rewrite words).
 """
 import re
-from config import NAMES, PLACES
+from egowatson.config import NAMES, PLACES
 
 PERSONS = list(NAMES.values())
 PRONOUNS = {"i", "me", "my", "mine", "you", "your", "yours", "he", "him", "his", "she", "her", "hers", "we", "us", "our", "ours",

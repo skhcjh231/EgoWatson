@@ -10,12 +10,12 @@ route is used (with the question text if there is no statement).
 """
 import re
 import numpy as np
-import common
-from config import NAMES
-from entities import norm, person, _cue_ok
-from memview import episodes
-import schemas as S
-from schemas import SEARCH_MAX_TOKENS
+from egowatson import common
+from egowatson.config import NAMES
+from egowatson.memory.entities import norm, person, _cue_ok
+from egowatson.memory.memview import episodes
+from egowatson.search import schemas as S
+from egowatson.search.schemas import SEARCH_MAX_TOKENS
 
 N_ENTITY_NAMES = 3       # index route: max object names
 N_EPISODES = 10          # index route: total episodes

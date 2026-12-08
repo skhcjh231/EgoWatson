@@ -3,11 +3,11 @@
 Candidates = noun-phrase head words + all noun and proper-noun tokens (head words alone miss cases such as 'suitcase handle' and 'the hole puncher').
 Excluded = pronouns and the six participants' names (people are handled separately). The list is kept broad; the 30-second creation call receives it as a checklist and classifies each item as object, person, place or not relevant.
 Output: data/candidates/<view>.jsonl  {"rid": "<kind>:<key>", "cands": ["power bank", "desk", ...]}
-Usage: <python with spaCy> nlp_candidates.py [--views A3_TASHA ...]
+Usage: python -m egowatson.memory.nlp_candidates [--views A3_TASHA ...]
 """
 import argparse, json, os
-import common
-from config import CAND_DIR, VIEWS, NAMES
+from egowatson import common
+from egowatson.config import CAND_DIR, VIEWS, NAMES
 
 PERSON_NAMES = {n.lower() for n in NAMES.values()}
 

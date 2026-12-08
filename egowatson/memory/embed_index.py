@@ -1,6 +1,6 @@
 """embed_index.py - Qwen3-Embedding-4B embeddings (precomputed, then looked up during search).
 
-Precompute (python embed_index.py):
+Precompute (python -m egowatson.memory.embed_index):
   data/emb/versions.npy  + versions.json   text of every version of each 30-second node (document side, no instruction)
   data/emb/objects.npy   + objects.json    object entity names (unique)
 During search: Embedder.query(text) encodes with the query-side instruction (prompt_name="query"). All vectors are normalized, so dot product = cosine similarity.
@@ -8,7 +8,7 @@ Visibility is applied at lookup: for each node, only the latest version with cre
 """
 import json, os
 import numpy as np
-from config import MERGED_DB, ROOT
+from egowatson.config import MERGED_DB, ROOT
 
 MODEL = "Qwen/Qwen3-Embedding-4B"
 EMB_DIR = f"{ROOT}/emb"

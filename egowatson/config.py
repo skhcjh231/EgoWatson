@@ -1,6 +1,6 @@
 """config.py - paths, memory levels and model settings of the baseline."""
 import os
-import common
+from egowatson import common
 
 ROOT = os.environ.get("EGOWATSON_MEMORY", f"{common.DATA}/memory")   # memory folder (built by build_memory.py)
 BUILD_DIR = f"{ROOT}/build"            # one database per person and day (unit of parallel construction)

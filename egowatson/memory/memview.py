@@ -4,9 +4,9 @@ Visibility: at query time q, only versions with created_at <= q, the latest per 
 Views: ego = the asking participant only, multi = all six participants. Only in multi are time labels tagged with the view's person.
 """
 import collections
-from config import MERGED_DB, VIEWS, NAMES
-from store import Store
-import common
+from egowatson.config import MERGED_DB, VIEWS, NAMES
+from egowatson.memory.store import Store
+from egowatson import common
 
 VAGUE = {"thing", "things", "object", "objects", "item", "items", "stuff"}   # meaningless aliases: excluded from name grouping
 EPISODE_SPAN = 300                                                         # episode = nodes starting less than 5 minutes after the first node's start
